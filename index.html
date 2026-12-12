@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CraftForge — editor de receitas de crafting para jogos</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#1a120d;color:#f7ead9}
+  header{display:flex;align-items:center;gap:14px;padding:16px 20px;background:#2a1b11;border-bottom:3px solid #e08a2e;flex-wrap:wrap}
+  #mascot{width:48px;height:48px;image-rendering:pixelated;background:#3a2617;border-radius:8px;padding:4px}
+  h1{margin:0;font-size:1.7rem} h1 .forge{color:#f5b25e}
+  .sub{opacity:.85;font-size:.95rem;margin-top:2px}
+  main{display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+  .layout>*{min-width:0}
+  .card{background:#2a1b11;border:1px solid #4d3520;border-radius:12px;padding:14px;margin-bottom:16px}
+  .card h2{margin:0 0 10px;font-size:1.05rem;color:#f5b25e}
+  label{display:block;font-size:.85rem;margin:10px 0 4px;opacity:.9}
+  input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #6b4a2a;background:#1a120d;color:#f7ead9}
+  button{background:#e08a2e;color:#fff;border:0;border-radius:8px;padding:9px 13px;cursor:pointer;font-size:.92rem}
+  button:hover{background:#f09a3e} button.sec{background:#4d3520} button.sec:hover{background:#63452a}
+  button.perigo{background:#8c3b2e} button.perigo:hover{background:#a34a3a}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .row>*{flex:1 1 auto}
+  #msg{min-height:1.4em;margin-top:10px;color:#ffd479}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px}
+  .stat{background:#1a120d;border:1px solid #4d3520;border-radius:10px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:1.2rem;color:#f5b25e;overflow-wrap:anywhere}
+  .stat span{font-size:.75rem;opacity:.85}
+  .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .item{background:#1a120d;border:2px solid #4d3520;border-radius:10px;padding:10px;cursor:pointer;text-align:center}
+  .item:hover{border-color:#e08a2e}
+  .item.sel{border-color:#f5b25e;background:#33200f}
+  .item canvas{width:40px;height:40px;image-rendering:pixelated}
+  .item .nome{font-weight:700;font-size:.92rem;margin-top:4px;overflow-wrap:anywhere}
+  .item .meta{font-size:.78rem;opacity:.85;margin-top:2px}
+  .badge{display:inline-block;border-radius:20px;padding:1px 8px;font-size:.72rem;font-weight:700;margin-top:5px}
+  .badge.ok{background:#2e5e33;color:#b9f0c0}
+  .badge.ruim{background:#7a2d22;color:#ffc4b8}
+  .badge.cat{background:#4d3520;color:#f5cf9e}
+  .lista{list-style:none;margin:0;padding:0}
+  .lista li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid #4d3520;cursor:pointer;border-radius:6px}
+  .lista li:hover{background:#33200f}
+  .lista li.sel{background:#3d2812;outline:1px solid #f5b25e}
+  .lista .dir{text-align:right;font-size:.85rem;white-space:nowrap}
+  .ingred{display:grid;grid-template-columns:1fr 84px 40px;gap:6px;margin-top:6px}
+  #arvoreWrap{overflow:auto;background:#140d08;border:1px solid #4d3520;border-radius:10px;padding:6px}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  td,th{padding:6px 8px;border-bottom:1px solid #4d3520;text-align:left}
+  td.num,th.num{text-align:right}
+  .invGrade{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
+  .invItem{display:flex;align-items:center;gap:8px;background:#1a120d;border:1px solid #4d3520;border-radius:10px;padding:6px 8px}
+  .invItem canvas{width:28px;height:28px;image-rendering:pixelated;flex:0 0 auto}
+  .invItem span{flex:1;font-size:.85rem;overflow-wrap:anywhere}
+  .invItem input{width:56px;flex:0 0 auto;padding:5px}
+  .pill{display:inline-block;background:#2e5e33;color:#b9f0c0;border-radius:20px;padding:3px 10px;margin:3px 4px 3px 0;font-size:.85rem}
+  .pill.falta{background:#7a2d22;color:#ffc4b8}
+  footer{text-align:center;padding:18px;opacity:.75;font-size:.88rem}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" title="Lia"></canvas>
+  <div>
+    <h1>🔨 Craft<span class="forge">Forge</span></h1>
+    <div class="sub">Editor de receitas de crafting para jogos — itens, ingredientes, custo total, árvore de dependências e simulador de inventário.</div>
+  </div>
+</header>
+<main class="layout">
+  <aside>
+    <div class="card">
+      <h2>📚 Conjunto de receitas</h2>
+      <label for="selConjunto">Biblioteca</label>
+      <select id="selConjunto"></select>
+      <label for="nomeConjunto">Nome do conjunto</label>
+      <input id="nomeConjunto" type="text">
+      <div class="row">
+        <button id="btnNovoConjunto" class="sec">➕ Novo</button>
+        <button id="btnDupConjunto" class="sec">📄 Duplicar</button>
+        <button id="btnDelConjunto" class="perigo">🗑️ Excluir</button>
+      </div>
+      <div class="row">
+        <button id="btnExportar">⬇️ Exportar JSON</button>
+        <button id="btnImportar" class="sec">⬆️ Importar JSON</button>
+      </div>
+      <input id="fileImportar" type="file" accept=".json,application/json" style="display:none">
+      <div id="msg" role="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>📊 Estatísticas</h2>
+      <div class="stats">
+        <div class="stat"><b id="stItens">0</b><span>itens</span></div>
+        <div class="stat"><b id="stReceitas">0</b><span>receitas</span></div>
+        <div class="stat"><b id="stCara">—</b><span>receita mais cara (custo/un.)</span></div>
+        <div class="stat"><b id="stUsado">—</b><span>ingrediente mais usado</span></div>
+        <div class="stat"><b id="stPrejuizo">0</b><span>receitas no prejuízo</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🔎 Busca e filtros</h2>
+      <label for="busca">Buscar item ou receita</label>
+      <input id="busca" type="search" placeholder="Ex.: espada, poção, ferro…">
+      <label for="filtroCat">Categoria do item</label>
+      <select id="filtroCat">
+        <option value="">Todas as categorias</option>
+        <option value="materia">Matéria-prima</option>
+        <option value="componente">Componente</option>
+        <option value="equipamento">Equipamento</option>
+        <option value="consumivel">Consumível</option>
+        <option value="especial">Especial</option>
+      </select>
+      <label for="filtroEstacao">Estação da receita</label>
+      <select id="filtroEstacao">
+        <option value="">Todas as estações</option>
+        <option value="bancada">🪚 Bancada</option>
+        <option value="forja">🔥 Forja</option>
+        <option value="alquimia">⚗️ Alquimia</option>
+        <option value="cozinha">🍳 Cozinha</option>
+        <option value="encantamento">✨ Encantamento</option>
+      </select>
+    </div>
+  </aside>
+
+  <section>
+    <div class="card">
+      <h2>🎒 Itens</h2>
+      <div class="grade" id="gradeItens"></div>
+      <div class="row"><button id="btnNovoItem">➕ Novo item</button></div>
+      <div id="editorItem"></div>
+    </div>
+
+    <div class="card">
+      <h2>📜 Receitas</h2>
+      <ul class="lista" id="listaReceitas"></ul>
+      <div class="row"><button id="btnNovaReceita">➕ Nova receita</button></div>
+      <div id="editorReceita"></div>
+    </div>
+
+    <div class="card" id="cardArvore">
+      <h2>🌳 Árvore de crafting — <span id="arvoreTitulo">selecione um item</span></h2>
+      <div id="arvoreWrap"></div>
+      <div class="stats" style="margin-top:12px">
+        <div class="stat"><b id="custoUnit">—</b><span>custo p/ craftar 1 (ouro)</span></div>
+        <div class="stat"><b id="valorVenda">—</b><span>valor de venda (ouro)</span></div>
+        <div class="stat"><b id="margemUnit">—</b><span>margem por unidade</span></div>
+      </div>
+      <label for="comprasN">🛒 Lista de compras — quantas unidades quer craftar?</label>
+      <input id="comprasN" type="number" min="1" max="9999" value="1" style="max-width:160px">
+      <div id="listaCompras" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card" id="cardSimulador">
+      <h2>🧺 Simulador — “tenho no inventário”</h2>
+      <p style="font-size:.88rem;opacity:.88;margin-top:0">Informe o que você tem. O CraftForge mostra o que dá para craftar agora (ingredientes diretos) e o que falta de matéria-prima para o item alvo.</p>
+      <div class="invGrade" id="gradeInventario"></div>
+      <h3 style="margin:14px 0 6px;font-size:.98rem;color:#f5b25e">✅ Dá para craftar agora</h3>
+      <div id="podeCraftar"></div>
+      <label for="alvoSim">🎯 Item alvo</label>
+      <select id="alvoSim" style="max-width:320px"></select>
+      <label for="alvoN">Quantas unidades do alvo?</label>
+      <input id="alvoN" type="number" min="1" max="9999" value="1" style="max-width:160px">
+      <h3 style="margin:14px 0 6px;font-size:.98rem;color:#f5b25e">❌ O que falta (matérias-primas)</h3>
+      <div id="faltantes"></div>
+    </div>
+  </section>
+</main>
+<footer>CraftForge 1.0.0 — parte da família Forge. Dados salvos no seu navegador; exporte o JSON para guardar.</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>{if(n==null||!isFinite(n))return"—";const r=Math.round(n*100)/100;return Number.isInteger(r)?String(r):String(r).replace(".",",");};
+const CATS={materia:"Matéria-prima",componente:"Componente",equipamento:"Equipamento",consumivel:"Consumível",especial:"Especial"};
+const ESTACOES={bancada:"🪚 Bancada",forja:"🔥 Forja",alquimia:"⚗️ Alquimia",cozinha:"🍳 Cozinha",encantamento:"✨ Encantamento"};
+
+/* ---------- mascote Lia (mesmo mapa 16x16 dos outros Forges) ---------- */
+const LIA_COLORS={H:"#99293f",S:"#eaa886",E:"#2f6fd0",B:"#23232b",W:"#f5f5f5"};
+const LIA_MAP=["....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHSSSSSSSSHH..","..HSSSSSSSSSSH..","..HSSESSSSESSH..","..HSSSSSSSSSSH..","...SSSSSSSSSS...","...SSSSSSSSSS...","....HHHHHHHH....","...HHHHHHHHHH...","..HHHHBBBBHHHH..","..HHHBBBBBBHHH..","..HHBBBBBBBBHH..","...BBBBBBBBBB...","...WW......WW..."];
+function drawLiaInto(c){const x=c.getContext("2d");x.clearRect(0,0,16,16);LIA_MAP.forEach((r,y)=>{for(let i=0;i<16;i++){const col=LIA_COLORS[r[i]];if(col){x.fillStyle=col;x.fillRect(i,y,1,1);}}});}
+
+/* ---------- ícones 16x16 desenhados por código ---------- */
+const ICONS={
+ minerio:{nome:"Minério",pal:{G:"#8a8f98",g:"#5d6169",O:"#e08a2e",o:"#b5651d"},map:[
+  "................",".....GGGGGG.....","...GGGGGGGGGG...","..GGgGGGGgGGGG..",".GGGGOOGGGGGgG..",".GGgGOoOGGGGGG..","GGGGGGGGgGGGGG..","GGgGGGGGGGOOGG..","GGGGgGGGGOoOGg..",".GGGGGGGGGGGG...",".GgGGGGgGGGGG...","..GGGGGGGGGG....","...GGgGGGG......","....GGGGG.......","................","................"]},
+ carvao:{nome:"Carvão",pal:{K:"#2b2b30",k:"#17171b",W:"#6e7278"},map:[
+  "................","....KKKKKK......","..KKKKKKKKKK....",".KKWKKKKkKKKK...",".KKKKKKKKKKkK...","KKkKKWKKKKKKKK..","KKKKKKKKkKKKKK..","KKKKkKKKKKKWKK..",".KKKKKKKKKKKK...",".KkKKKKWKKKK....","..KKKKKKKKKK....","...KKkKKKK......","....KKKKK.......","................","................","................"]},
+ madeira:{nome:"Madeira",pal:{M:"#9a6a3b",m:"#6f4a26",L:"#c99a5e"},map:[
+  "................","...MMMMMMMMMM...","..MLMMMMMMMMmM..","..MMMMmmMMMMMM..","..MMmMMMMMMMMM..","..MMMMMMMMmmMM..","..MMMMmMMMMMMM..","..MMmmMMMMMMMM..","..MMMMMMMMmMMM..","..MmMMMMMMMMMM..","..MMMMmmMMMMmM..","..MMMMMMMMMMMM..","...MMMMMMMMMM...","................","................","................"]},
+ erva:{nome:"Erva",pal:{V:"#3f9e4d",v:"#2c7038",S:"#5a4632"},map:[
+  ".......VV.......","..V....VV....V..","..VV..VVVV..VV..","...VV.VVVV.VV...","....VVVVVVVV....","..V..VVVVVV..V..","..VV..VVVV..VV..","...VV.VVVV.VV...","....VVVVVVVV....","......VVVV......",".......SS.......",".......SS.......","......SSSS......",".....SSSSSS.....","................","................"]},
+ agua:{nome:"Água / frasco",pal:{A:"#3d8fd1",a:"#2a6aa8",W:"#cfe9fb",G:"#9fb6c4"},map:[
+  "......GGGG......","......G..G......","......GGGG......",".....GAAAAG.....","....GAAAAAAG....","...GAAWAAAAG....","...GAAAAAAAG....","..GAAaAAAAAAG...","..GAAAAAAAAAG...","..GAAaAAAAaAG...","..GAAAAAAAAAG...","...GAAAAAAAG....","....GGGGGGGG....","................","................","................"]},
+ lingote:{nome:"Lingote",pal:{O:"#d9a441",o:"#a97a26",W:"#f2cd7e"},map:[
+  "................","................","................",".....OOOOOO.....","....OWOOOOoO....","...OWOOOOOOoO...","..OOOOOOOOOOoO..",".OOOOOOOOOOOOoO.",".oooooooooooooo.","................",".....OOOOOO.....","....OWOOOOoO....","...OOOOOOOOoO...","..oooooooooooo..","................","................"]},
+ tabua:{nome:"Tábua",pal:{M:"#b07f45",m:"#7d5827",L:"#d3a869"},map:[
+  "................",".MMMMMMMMMMMMMM.",".MLMMMMmMMMMMMm.",".MMMMMMMMMMMMMM.",".mmmmmmmmmmmmmm.",".MMMMMMmMMMMMMM.",".MMMMMMMMMMMLMM.",".MmMMMMMMMMMMMM.",".mmmmmmmmmmmmmm.",".MMMMMMMMmMMMMM.",".MLMMMMMMMMMMMM.",".MMMMMMMmMMMMMM.",".mmmmmmmmmmmmmm.","................","................","................"]},
+ espada:{nome:"Espada",pal:{B:"#cfd6de",b:"#8a94a2",O:"#d9a441",M:"#6f4a26"},map:[
+  ".......BB.......",".......BB.......","......BBBB......","......Bbbb......","......Bbbb......","......Bbbb......","......Bbbb......","......Bbbb......","......Bbbb......","....OOOOOOOO....","....OOOOOOOO....",".......MM.......",".......MM.......","......OOOO......","......OOOO......","................"]},
+ escudo:{nome:"Escudo",pal:{M:"#9a6a3b",m:"#6f4a26",O:"#d9a441"},map:[
+  "..MMMMMMMMMMMM..",".MMMMMMMMMMMMMM.",".MMmmmmmmmmmmMM.",".MMmMMMMMMMMmMM.",".MMmMMOOOO MMmM.".replace(" ","M"),".MMmMMOOOO MMmM.".replace(" ","M"),".MMmMMMMMMMMmMM.",".MMmMMMMMMMMmMM.","..MmMMMMMMMMmM..","..MMmMMMMMMmMM..","...MMmMMMMmMM...","....MMmMMmMM....",".....MMmmMM.....","......MMMM......",".......MM.......","................"]},
+ pocao:{nome:"Poção",pal:{R:"#d13d5e",r:"#a82a47",W:"#f7c9d4",G:"#9fb6c4"},map:[
+  "......GGGG......","......G..G......",".....GGGGGG.....",".....G....G.....","....G......G....","...GRRRRRRRRG...","..GRRWRRRRRRRG..","..GRRRRRRRRRRG..","..GRrRRRRRrRRG..","..GRRRRRRRRRRG..","...GRRRRRRRRG...","....GGGGGGGG....","................","................","................","................"]},
+ cristal:{nome:"Cristal",pal:{P:"#9b5de5",p:"#6d3bb5",W:"#e3ccff"},map:[
+  ".......PP.......","......PWWP......","......PWWPp.....",".....PWWPPp.....",".....PWPPPPp....","....PWWPPPPPp...","....PWPPPPPPp...","...PPPPPPPPPPp..","...PPPPPPPPPp...","....PPPPPPPp....","....PPPPPPp.....",".....PPPPp......",".....PPPp.......","......Pp........","................","................"]},
+ couro:{nome:"Couro",pal:{C:"#a9713f",c:"#7d5027",L:"#c98f57"},map:[
+  "................","...CCCCCCCC.....","..CLCCCCCCCCC...",".CCCCCCCCcCCCC..",".CCcCCCCCCCCCC..","CCCCCCCCCCCCcC..","CCCCcCCCCCCCCC..",".CCCCCCCCcCCC...",".CCcCCCCCCCCC...","..CCCCCCCCCC....","...CCcCCCC......","....CCCCCC......","................","................","................","................"]},
+ armadura:{nome:"Armadura",pal:{C:"#a9713f",c:"#7d5027",O:"#d9a441",D:"#4a3220"},map:[
+  "..CCC......CCC..",".CCCCC....CCCCC.",".CCCCCCCCCCCCCC.","..CCCCCCCCCCCC..","..CCcCCCCCCcCC..","..CCCCOOOOCCCC..","..CCCCOOOOCCCC..","..CCcCCCCCCcCC..","..CCCCCCCCCCCC..","..CCCCcCCcCCCC..","...CCCCCCCCCC...","...DDDCCCCDDD...","...DDD....DDD...","................","................","................"]},
+ caixa:{nome:"Genérico",pal:{M:"#b07f45",m:"#7d5827"},map:[
+  "................",".MMMMMMMMMMMMMM.",".MmMMMMMMMMMMmM.",".MMmMMMMMMMMmMM.",".MMMmmmmmmmmMMM.",".MMMMMMMMMMMMMM.",".MMMMMMMMMMMMMM.",".mmmmmmmmmmmmmm.",".MMMMMMMMMMMMMM.",".MMMMMMMMMMMMMM.",".MmMMMMMMMMMMmM.",".MMMMMMMMMMMMMM.",".mmmmmmmmmmmmmm.","................","................","................"]}
+};
+function drawIcon(c,chave){const ic=ICONS[chave]||ICONS.caixa;const x=c.getContext("2d");x.clearRect(0,0,16,16);
+ ic.map.forEach((r,y)=>{for(let i=0;i<16;i++){const col=ic.pal[r[i]];if(col){x.fillStyle=col;x.fillRect(i,y,1,1);}}});}
+
+/* ---------- dados / preset ---------- */
+let seq=100;
+const uid=p=>p+(++seq)+Date.now().toString(36).slice(-3);
+function presetAurel(){
+  const I=(id,nome,cat,icon,valor)=>({id,nome,cat,icon,valor});
+  const R=(id,resultId,qty,station,time,level,ings)=>({id,resultId,qty,station,time,level,
+    ingredients:ings.map(([itemId,q])=>({itemId,qty:q}))});
+  return {id:"set-aurel",name:"Forja de Aurel",inv:{},
+   items:[
+    I("i1","Minério de Ferro","materia","minerio",5),
+    I("i2","Carvão","materia","carvao",2),
+    I("i3","Madeira","materia","madeira",3),
+    I("i4","Erva Medicinal","materia","erva",4),
+    I("i5","Água Pura","materia","agua",1),
+    I("i6","Couro","materia","couro",6),
+    I("i7","Lingote de Ferro","componente","lingote",18),
+    I("i8","Tábua","componente","tabua",8),
+    I("i9","Espada de Ferro","equipamento","espada",90),
+    I("i10","Escudo de Madeira","equipamento","escudo",20),
+    I("i11","Armadura de Couro","equipamento","armadura",70),
+    I("i12","Poção de Cura","consumivel","pocao",30),
+    I("i13","Cristal Arcano","especial","cristal",120),
+    I("i14","Espada Flamejante","equipamento","espada",350)],
+   recipes:[
+    R("r1","i7",1,"forja",30,1,[["i1",2],["i2",1]]),
+    R("r2","i8",2,"bancada",10,1,[["i3",2]]),
+    R("r3","i9",1,"forja",120,3,[["i7",3],["i8",1],["i3",1]]),
+    R("r4","i10",1,"bancada",60,2,[["i8",4],["i7",1]]),
+    R("r5","i11",1,"bancada",90,2,[["i6",4],["i8",2]]),
+    R("r6","i12",2,"alquimia",45,1,[["i4",2],["i5",1]]),
+    R("r7","i14",1,"encantamento",300,8,[["i9",1],["i13",1],["i2",2]])]};
+}
+let state={sets:[presetAurel()],currentId:"set-aurel"};
+let selItemId="i9",selReceitaId=null,editandoReceita=null;
+function cur(){return state.sets.find(s=>s.id===state.currentId)||state.sets[0];}
+function salvar(){try{localStorage.setItem("craftforge",JSON.stringify(state));}catch(e){}}
+function carregar(){
+  try{const raw=localStorage.getItem("craftforge");
+    if(raw){const s=JSON.parse(raw);
+      if(s&&Array.isArray(s.sets)&&s.sets.length&&s.sets.every(x=>x&&Array.isArray(x.items)&&Array.isArray(x.recipes))){
+        state=s;if(!cur())state.currentId=state.sets[0].id;
+        state.sets.forEach(x=>{if(!x.inv)x.inv={};});
+        const c=cur();selItemId=c.items.length?c.items[0].id:null;
+        const esp=c.items.find(i=>i.nome==="Espada de Ferro");if(esp)selItemId=esp.id;
+      }}
+  }catch(e){}
+}
+const itemById=(s,id)=>s.items.find(i=>i.id===id)||null;
+const receitaDoItem=(s,id)=>s.recipes.find(r=>r.resultId===id)||null;
+
+/* ---------- núcleo: custo, árvore, ciclo, inventário ---------- */
+function custoUnitario(s,itemId,seen){
+  const it=itemById(s,itemId);if(!it)return null;
+  const r=receitaDoItem(s,itemId);
+  if(!r)return it.valor;
+  seen=seen||new Set();
+  if(seen.has(itemId))return null; /* ciclo (só via importação manual) */
+  seen.add(itemId);
+  let total=0;
+  for(const ing of r.ingredients){
+    const c=custoUnitario(s,ing.itemId,seen);
+    if(c==null)return null;
+    total+=c*ing.qty;
+  }
+  seen.delete(itemId);
+  return total/Math.max(1,r.qty);
+}
+function custoReceita(s,r){const c=custoUnitario(s,r.resultId);return c==null?null:c*Math.max(1,r.qty);}
+function margemReceita(s,r){const it=itemById(s,r.resultId);const c=custoUnitario(s,r.resultId);
+  if(!it||c==null)return null;return it.valor-c;}
+function necessidades(s,itemId,qty,acc,seen){
+  acc=acc||{};seen=seen||new Set();
+  const r=receitaDoItem(s,itemId);
+  if(!r||seen.has(itemId)){acc[itemId]=(acc[itemId]||0)+qty;return acc;}
+  seen.add(itemId);
+  const lotes=qty/Math.max(1,r.qty);
+  for(const ing of r.ingredients)necessidades(s,ing.itemId,ing.qty*lotes,acc,seen);
+  seen.delete(itemId);
+  return acc;
+}
+function listaCompras(s,itemId,n){
+  const nec=necessidades(s,itemId,n);
+  return Object.entries(nec).map(([id,q])=>{const it=itemById(s,id);
+    return {itemId:id,nome:it?it.nome:id,qty:Math.ceil(q-1e-9),exato:q,
+      custo:it?Math.ceil(q-1e-9)*it.valor:0};})
+    .sort((a,b)=>b.custo-a.custo);
+}
+function arvore(s,itemId,qty,seen){
+  const it=itemById(s,itemId);
+  const no={itemId,nome:it?it.nome:itemId,qty,filhos:[],ciclo:false};
+  const r=receitaDoItem(s,itemId);
+  if(!r)return no;
+  seen=seen||new Set();
+  if(seen.has(itemId)){no.ciclo=true;return no;}
+  seen.add(itemId);
+  const lotes=qty/Math.max(1,r.qty);
+  no.filhos=r.ingredients.map(ing=>arvore(s,ing.itemId,ing.qty*lotes,seen));
+  seen.delete(itemId);
+  return no;
+}
+function detectarCiclo(s,receitas){
+  const grafo={};
+  receitas.forEach(r=>{grafo[r.resultId]=(grafo[r.resultId]||[]).concat(r.ingredients.map(i=>i.itemId));});
+  const estado={},pilha=[];
+  function dfs(n){
+    estado[n]=1;pilha.push(n);
+    for(const m of (grafo[n]||[])){
+      if(estado[m]===1)return pilha.slice(pilha.indexOf(m)).concat(m);
+      if(!estado[m]){const achou=dfs(m);if(achou)return achou;}
+    }
+    pilha.pop();estado[n]=2;return null;
+  }
+  for(const n of Object.keys(grafo)){if(!estado[n]){const achou=dfs(n);if(achou)return achou;}}
+  return null;
+}
+function validarReceita(s,r,ignoreId){
+  if(!itemById(s,r.resultId))return "Escolha o item resultante.";
+  if(!r.ingredients.length)return "Adicione pelo menos um ingrediente.";
+  const vistos=new Set();
+  for(const ing of r.ingredients){
+    if(!itemById(s,ing.itemId))return "Ingrediente inválido na lista.";
+    if(ing.itemId===r.resultId)return "Um item não pode ser ingrediente de si mesmo.";
+    if(vistos.has(ing.itemId))return "Ingrediente repetido: junte as quantidades numa linha só.";
+    vistos.add(ing.itemId);
+    if(!(ing.qty>=1))return "Quantidade de ingrediente deve ser pelo menos 1.";
+  }
+  if(!(r.qty>=1))return "A receita deve produzir pelo menos 1 unidade.";
+  const outras=s.recipes.filter(x=>x.id!==ignoreId);
+  const ciclo=detectarCiclo(s,outras.concat([r]));
+  if(ciclo){
+    const nomes=ciclo.map(id=>{const it=itemById(s,id);return it?it.nome:id;}).join(" → ");
+    return "Dependência circular detectada: "+nomes+". Receita não salva.";
+  }
+  return null;
+}
+function podeCraftarAgora(s){
+  return s.recipes.filter(r=>r.ingredients.every(ing=>(s.inv[ing.itemId]||0)>=ing.qty));
+}
+function faltantes(s,itemId,n){
+  const nec=necessidades(s,itemId,n);
+  return Object.entries(nec).map(([id,q])=>{
+      const precisa=Math.ceil(q-1e-9),tem=s.inv[id]||0,it=itemById(s,id);
+      return {itemId:id,nome:it?it.nome:id,precisa,tem,falta:Math.max(0,precisa-tem)};})
+    .filter(x=>x.falta>0).sort((a,b)=>b.falta-a.falta);
+}
+function estatisticas(s){
+  let cara=null,caraCusto=-1,prejuizo=0;const uso={};
+  s.recipes.forEach(r=>{
+    const c=custoUnitario(s,r.resultId);
+    if(c!=null&&c>caraCusto){caraCusto=c;cara=r;}
+    const m=margemReceita(s,r);if(m!=null&&m<0)prejuizo++;
+    r.ingredients.forEach(ing=>{uso[ing.itemId]=(uso[ing.itemId]||0)+1;});
+  });
+  let usado=null,usadoN=0;
+  Object.entries(uso).forEach(([id,n])=>{if(n>usadoN){usadoN=n;usado=id;}});
+  return {itens:s.items.length,receitas:s.recipes.length,
+    cara:cara?{nome:(itemById(s,cara.resultId)||{}).nome||"?",custo:caraCusto}:null,
+    usado:usado?{nome:(itemById(s,usado)||{}).nome||"?",n:usadoN}:null,prejuizo};
+}
+
+/* ---------- render ---------- */
+function msg(t){$("msg").textContent=t||"";}
+function filtros(){return {busca:$("busca").value.trim().toLowerCase(),cat:$("filtroCat").value,est:$("filtroEstacao").value};}
+function renderSets(){
+  const s=cur();
+  $("selConjunto").innerHTML=state.sets.map(x=>
+    `<option value="${esc(x.id)}"${x.id===s.id?" selected":""}>${esc(x.name)}</option>`).join("");
+  $("nomeConjunto").value=s.name;
+}
+function renderStats(){
+  const e=estatisticas(cur());
+  $("stItens").textContent=e.itens;
+  $("stReceitas").textContent=e.receitas;
+  $("stCara").textContent=e.cara?e.cara.nome+" ("+fmt(e.cara.custo)+")":"—";
+  $("stUsado").textContent=e.usado?e.usado.nome+" ("+e.usado.n+"×)":"—";
+  $("stPrejuizo").textContent=e.prejuizo;
+}
+function badgeMargem(s,itemId){
+  const r=receitaDoItem(s,itemId);if(!r)return "";
+  const m=margemReceita(s,r);if(m==null)return "";
+  return m<0?`<span class="badge ruim">⚠️ prejuízo ${fmt(m)}</span>`
+             :`<span class="badge ok">margem +${fmt(m)}</span>`;
+}
+function renderItens(){
+  const s=cur(),f=filtros();
+  const vis=s.items.filter(i=>(!f.cat||i.cat===f.cat)&&(!f.busca||i.nome.toLowerCase().includes(f.busca)));
+  $("gradeItens").innerHTML=vis.length?vis.map(i=>{
+    const c=custoUnitario(s,i.id),temReceita=!!receitaDoItem(s,i.id);
+    return `<div class="item${i.id===selItemId?" sel":""}" data-item="${esc(i.id)}" tabindex="0" role="button" aria-label="${esc(i.nome)}">
+      <canvas width="16" height="16" data-icon="${esc(i.icon)}"></canvas>
+      <div class="nome">${esc(i.nome)}</div>
+      <span class="badge cat">${esc(CATS[i.cat]||i.cat)}</span>
+      <div class="meta">venda ${fmt(i.valor)} ouro${temReceita?" · custo "+fmt(c):" · sem receita"}</div>
+      ${badgeMargem(s,i.id)}</div>`;}).join("")
+    :`<p style="opacity:.8">Nenhum item com esses filtros.</p>`;
+  document.querySelectorAll("#gradeItens canvas").forEach(c=>drawIcon(c,c.dataset.icon));
+  document.querySelectorAll("#gradeItens .item").forEach(el=>{
+    el.addEventListener("click",()=>{selItemId=el.dataset.item;renderTudo();});
+    el.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();selItemId=el.dataset.item;renderTudo();}});
+  });
+}
+function renderEditorItem(){
+  const s=cur(),it=itemById(s,selItemId),box=$("editorItem");
+  if(!it){box.innerHTML="";return;}
+  box.innerHTML=`<h3 style="margin:14px 0 4px;font-size:.98rem;color:#f5b25e">✏️ Editar item</h3>
+   <label for="edItemNome">Nome</label><input id="edItemNome" type="text" value="${esc(it.nome)}">
+   <label for="edItemCat">Categoria</label>
+   <select id="edItemCat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}"${k===it.cat?" selected":""}>${v}</option>`).join("")}</select>
+   <label for="edItemIcon">Ícone</label>
+   <select id="edItemIcon">${Object.entries(ICONS).map(([k,v])=>`<option value="${k}"${k===it.icon?" selected":""}>${v.nome}</option>`).join("")}</select>
+   <label for="edItemValor">Valor de venda (ouro)</label>
+   <input id="edItemValor" type="number" min="0" value="${it.valor}">
+   <div class="row">
+     <button id="btnSalvarItem">💾 Salvar item</button>
+     <button id="btnDupItem" class="sec">📄 Duplicar</button>
+     <button id="btnDelItem" class="perigo">🗑️ Excluir item</button>
+   </div>`;
+  $("btnSalvarItem").onclick=()=>{
+    it.nome=$("edItemNome").value.trim()||it.nome;
+    it.cat=$("edItemCat").value;it.icon=$("edItemIcon").value;
+    it.valor=Math.max(0,Number($("edItemValor").value)||0);
+    salvar();renderTudo();msg("Item “"+it.nome+"” salvo.");
+  };
+  $("btnDupItem").onclick=()=>{
+    const copia=JSON.parse(JSON.stringify(it));copia.id=uid("i");copia.nome=it.nome+" (cópia)";
+    s.items.push(copia);selItemId=copia.id;salvar();renderTudo();msg("Item duplicado.");
+  };
+  $("btnDelItem").onclick=()=>{
+    const usado=s.recipes.some(r=>r.resultId===it.id||r.ingredients.some(g=>g.itemId===it.id));
+    if(usado){msg("Não dá para excluir “"+it.nome+"”: ele é usado numa receita. Exclua ou edite a receita antes.");return;}
+    s.items=s.items.filter(x=>x.id!==it.id);delete s.inv[it.id];
+    selItemId=s.items.length?s.items[0].id:null;salvar();renderTudo();msg("Item excluído.");
+  };
+}
+function resumoIngredientes(s,r){
+  return r.ingredients.map(g=>{const it=itemById(s,g.itemId);return g.qty+"× "+(it?it.nome:"?");}).join(" + ");
+}
+function renderReceitas(){
+  const s=cur(),f=filtros();
+  const vis=s.recipes.filter(r=>{
+    const res=itemById(s,r.resultId);
+    if(f.est&&r.station!==f.est)return false;
+    if(f.cat&&(!res||res.cat!==f.cat))return false;
+    if(f.busca&&(!res||!res.nome.toLowerCase().includes(f.busca)))return false;
+    return true;});
+  $("listaReceitas").innerHTML=vis.length?vis.map(r=>{
+    const res=itemById(s,r.resultId),c=custoUnitario(s,r.resultId),m=margemReceita(s,r);
+    return `<li data-receita="${esc(r.id)}" class="${r.id===selReceitaId?"sel":""}" tabindex="0">
+      <span><b>${r.qty>1?r.qty+"× ":""}${esc(res?res.nome:"?")}</b> <span style="opacity:.8">${esc(ESTACOES[r.station]||r.station)} · nível ${r.level} · ${r.time}s</span><br>
+      <span style="opacity:.85;font-size:.88rem">${esc(resumoIngredientes(s,r))}</span></span>
+      <span class="dir">custo ${fmt(c)}<br>${m==null?"":(m<0?`<span class="badge ruim">⚠️ prejuízo ${fmt(m)}</span>`:`<span class="badge ok">margem +${fmt(m)}</span>`)}</span></li>`;}).join("")
+    :`<li style="cursor:default">Nenhuma receita com esses filtros.</li>`;
+  document.querySelectorAll("#listaReceitas li[data-receita]").forEach(el=>{
+    const abrir=()=>{const r=s.recipes.find(x=>x.id===el.dataset.receita);
+      if(r){selReceitaId=r.id;selItemId=r.resultId;editandoReceita=JSON.parse(JSON.stringify(r));renderTudo();}};
+    el.addEventListener("click",abrir);
+    el.addEventListener("keydown",ev=>{if(ev.key==="Enter")abrir();});
+  });
+}
+function opcoesItens(s,sel){
+  return s.items.map(i=>`<option value="${esc(i.id)}"${i.id===sel?" selected":""}>${esc(i.nome)}</option>`).join("");
+}
+function renderEditorReceita(){
+  const s=cur(),box=$("editorReceita"),r=editandoReceita;
+  if(!r){box.innerHTML="";return;}
+  box.innerHTML=`<h3 style="margin:14px 0 4px;font-size:.98rem;color:#f5b25e">✏️ ${selReceitaId?"Editar":"Nova"} receita</h3>
+   <label for="edRecResult">Item resultante</label>
+   <select id="edRecResult">${opcoesItens(s,r.resultId)}</select>
+   <label for="edRecQty">Quantidade produzida</label>
+   <input id="edRecQty" type="number" min="1" value="${r.qty}">
+   <label for="edRecStation">Estação</label>
+   <select id="edRecStation">${Object.entries(ESTACOES).map(([k,v])=>`<option value="${k}"${k===r.station?" selected":""}>${v}</option>`).join("")}</select>
+   <label for="edRecTime">Tempo de crafting (segundos)</label>
+   <input id="edRecTime" type="number" min="0" value="${r.time}">
+   <label for="edRecLevel">Nível requerido</label>
+   <input id="edRecLevel" type="number" min="1" value="${r.level}">
+   <label>Ingredientes</label>
+   <div id="edRecIngs">${r.ingredients.map((g,idx)=>`
+     <div class="ingred">
+       <select data-ing="${idx}">${opcoesItens(s,g.itemId)}</select>
+       <input data-ingq="${idx}" type="number" min="1" value="${g.qty}" aria-label="Quantidade">
+       <button class="sec" data-ingdel="${idx}" title="Remover ingrediente">✕</button>
+     </div>`).join("")}</div>
+   <div class="row"><button id="btnAddIng" class="sec">➕ Adicionar ingrediente</button></div>
+   <div class="row">
+     <button id="btnSalvarReceita">💾 Salvar receita</button>
+     ${selReceitaId?`<button id="btnDelReceita" class="perigo">🗑️ Excluir receita</button>`:""}
+     <button id="btnCancelarReceita" class="sec">Cancelar</button>
+   </div>`;
+  const coletar=()=>{
+    r.resultId=$("edRecResult").value;
+    r.qty=Math.max(1,Number($("edRecQty").value)||1);
+    r.station=$("edRecStation").value;
+    r.time=Math.max(0,Number($("edRecTime").value)||0);
+    r.level=Math.max(1,Number($("edRecLevel").value)||1);
+    r.ingredients=r.ingredients.map((g,idx)=>({
+      itemId:document.querySelector(`[data-ing="${idx}"]`).value,
+      qty:Math.max(0,Number(document.querySelector(`[data-ingq="${idx}"]`).value)||0)}));
+    return r;
+  };
+  $("btnAddIng").onclick=()=>{coletar();
+    const outro=s.items.find(i=>i.id!==r.resultId)||s.items[0];
+    r.ingredients.push({itemId:outro?outro.id:"",qty:1});renderEditorReceita();};
+  box.querySelectorAll("[data-ingdel]").forEach(b=>b.onclick=()=>{coletar();
+    r.ingredients.splice(Number(b.dataset.ingdel),1);renderEditorReceita();});
+  $("btnCancelarReceita").onclick=()=>{editandoReceita=null;selReceitaId=null;renderTudo();};
+  const del=$("btnDelReceita");
+  if(del)del.onclick=()=>{s.recipes=s.recipes.filter(x=>x.id!==selReceitaId);
+    editandoReceita=null;selReceitaId=null;salvar();renderTudo();msg("Receita excluída.");};
+  $("btnSalvarReceita").onclick=()=>{
+    coletar();
+    const erro=validarReceita(s,r,selReceitaId);
+    if(erro){msg("⚠️ "+erro);return;}
+    if(selReceitaId){const idx=s.recipes.findIndex(x=>x.id===selReceitaId);s.recipes[idx]=JSON.parse(JSON.stringify(r));}
+    else{r.id=uid("r");s.recipes.push(JSON.parse(JSON.stringify(r)));selReceitaId=r.id;}
+    selItemId=r.resultId;editandoReceita=JSON.parse(JSON.stringify(r));
+    salvar();renderTudo();msg("Receita salva.");
+  };
+}
+function layoutArvore(no){
+  let folhas=0;
+  (function conta(n){if(!n.filhos.length){n.y=folhas++;}else{n.filhos.forEach(conta);
+    n.y=(n.filhos[0].y+n.filhos[n.filhos.length-1].y)/2;}})(no);
+  (function prof(n,d){n.d=d;n.filhos.forEach(f=>prof(f,d+1));})(no,0);
+  return folhas;
+}
+function renderArvore(){
+  const s=cur(),it=itemById(s,selItemId);
+  $("arvoreTitulo").textContent=it?it.nome:"selecione um item";
+  if(!it){$("arvoreWrap").innerHTML="";return;}
+  const raiz=arvore(s,it.id,1);
+  const folhas=Math.max(1,layoutArvore(raiz));
+  let maxD=0;(function m(n){maxD=Math.max(maxD,n.d);n.filhos.forEach(m);})(raiz);
+  const W=(maxD+1)*196+16,H=folhas*52+16;
+  let linhas="",caixas="";
+  (function desenha(n){
+    const x=8+n.d*196,y=8+n.y*52;
+    n.filhos.forEach(f=>{
+      const fx=8+f.d*196,fy=8+f.y*52;
+      linhas+=`<path d="M ${x+178} ${y+20} C ${x+196} ${y+20}, ${fx-18} ${fy+20}, ${fx} ${fy+20}" fill="none" stroke="#e08a2e" stroke-width="2"/>`;
+      desenha(f);});
+    const filho=itemById(s,n.itemId);
+    caixas+=`<g><rect x="${x}" y="${y}" width="178" height="40" rx="8" fill="${n.d===0?"#4d2c10":"#241609"}" stroke="${n.ciclo?"#d13d5e":"#e08a2e"}"/>
+      <text x="${x+10}" y="${y+17}" fill="#f7ead9" font-size="13" font-weight="bold">${esc(fmt(n.qty)+"× "+n.nome)}</text>
+      <text x="${x+10}" y="${y+33}" fill="#f5cf9e" font-size="11">${n.ciclo?"⚠️ ciclo!":esc(filho?(receitaDoItem(s,n.itemId)?(CATS[filho.cat]||filho.cat):(filho.cat==="materia"?"matéria-prima":(CATS[filho.cat]||filho.cat)+" · sem receita")):"")}</text></g>`;
+  })(raiz);
+  $("arvoreWrap").innerHTML=`<svg id="svgArvore" width="${W}" height="${H}" role="img" aria-label="Árvore de crafting de ${esc(it.nome)}">${linhas}${caixas}</svg>`;
+  const c=custoUnitario(s,it.id);
+  $("custoUnit").textContent=fmt(c);
+  $("valorVenda").textContent=fmt(it.valor);
+  const m=receitaDoItem(s,it.id)&&c!=null?it.valor-c:null;
+  $("margemUnit").textContent=m==null?"—":(m<0?"⚠️ "+fmt(m):"+"+fmt(m));
+  renderCompras();
+}
+function renderCompras(){
+  const s=cur(),it=itemById(s,selItemId);
+  if(!it){$("listaCompras").innerHTML="";return;}
+  const n=Math.max(1,Number($("comprasN").value)||1);
+  const lista=listaCompras(s,it.id,n);
+  const total=lista.reduce((a,x)=>a+x.custo,0);
+  $("listaCompras").innerHTML=`<table><thead><tr><th>Matéria-prima</th><th class="num">Quantidade</th><th class="num">Custo (ouro)</th></tr></thead>
+   <tbody>${lista.map(x=>`<tr><td>${esc(x.nome)}</td><td class="num">${x.qty}</td><td class="num">${fmt(x.custo)}</td></tr>`).join("")}
+   <tr><td><b>Total p/ ${n}× ${esc(it.nome)}</b></td><td></td><td class="num"><b>${fmt(total)}</b></td></tr></tbody></table>`;
+}
+function renderSimulador(){
+  const s=cur();
+  $("gradeInventario").innerHTML=s.items.map(i=>`
+   <div class="invItem"><canvas width="16" height="16" data-icon="${esc(i.icon)}"></canvas>
+    <span>${esc(i.nome)}</span>
+    <input type="number" min="0" value="${s.inv[i.id]||0}" data-inv="${esc(i.id)}" aria-label="Quantidade de ${esc(i.nome)}"></div>`).join("");
+  document.querySelectorAll("#gradeInventario canvas").forEach(c=>drawIcon(c,c.dataset.icon));
+  document.querySelectorAll("[data-inv]").forEach(inp=>inp.addEventListener("change",()=>{
+    s.inv[inp.dataset.inv]=Math.max(0,Number(inp.value)||0);salvar();renderSimulador();}));
+  const pode=podeCraftarAgora(s);
+  $("podeCraftar").innerHTML=pode.length?pode.map(r=>{
+      const res=itemById(s,r.resultId);return `<span class="pill">${r.qty>1?r.qty+"× ":""}${esc(res?res.nome:"?")}</span>`;}).join("")
+    :`<span style="opacity:.8">Nada ainda — adicione ingredientes ao inventário.</span>`;
+  const alvo=$("alvoSim");
+  const alvoAtual=alvo.value||selItemId;
+  alvo.innerHTML=opcoesItens(s,alvoAtual);
+  if(itemById(s,alvoAtual))alvo.value=alvoAtual;
+  const n=Math.max(1,Number($("alvoN").value)||1);
+  const falta=alvo.value?faltantes(s,alvo.value,n):[];
+  $("faltantes").innerHTML=falta.length?falta.map(x=>
+      `<span class="pill falta">faltam ${x.falta}× ${esc(x.nome)} (tem ${x.tem} de ${x.precisa})</span>`).join("")
+    :`<span class="pill">🎉 Você tem tudo para craftar!</span>`;
+}
+function renderTudo(){
+  renderSets();renderStats();renderItens();renderEditorItem();
+  renderReceitas();renderEditorReceita();renderArvore();renderSimulador();
+}
+
+/* ---------- export / import ---------- */
+function exportarConjunto(s){
+  return {app:"craftforge",version:"1.0.0",name:s.name,
+    items:JSON.parse(JSON.stringify(s.items)),
+    recipes:JSON.parse(JSON.stringify(s.recipes))};
+}
+function validarImportado(obj){
+  if(!obj||typeof obj!=="object")return "Arquivo não é um JSON válido.";
+  if(obj.app!=="craftforge")return "Este JSON não é do CraftForge (app: "+(obj.app||"?")+"). Importação recusada.";
+  if(!Array.isArray(obj.items)||!Array.isArray(obj.recipes))return "JSON do CraftForge sem itens/receitas. Importação recusada.";
+  const ids=new Set();
+  for(const i of obj.items){
+    if(!i||!i.id||!i.nome||!(i.cat in CATS)||typeof i.valor!=="number")
+      return "Item inválido no JSON. Importação recusada.";
+    ids.add(i.id);
+  }
+  for(const r of obj.recipes){
+    if(!r||!r.id||!ids.has(r.resultId)||!Array.isArray(r.ingredients)||!r.ingredients.length)
+      return "Receita inválida no JSON. Importação recusada.";
+    for(const g of r.ingredients)
+      if(!ids.has(g.itemId)||!(g.qty>=1))return "Ingrediente inválido no JSON. Importação recusada.";
+  }
+  return null;
+}
+function importarTexto(texto){
+  let obj;
+  try{obj=JSON.parse(texto);}catch(e){msg("⚠️ Arquivo não é JSON válido. Importação recusada.");return false;}
+  const erro=validarImportado(obj);
+  if(erro){msg("⚠️ "+erro);return false;}
+  const novo={id:uid("set"),name:obj.name||"Conjunto importado",inv:{},
+    items:obj.items.map(i=>({id:i.id,nome:i.nome,cat:i.cat,icon:ICONS[i.icon]?i.icon:"caixa",valor:i.valor})),
+    recipes:obj.recipes.map(r=>({id:r.id,resultId:r.resultId,qty:Math.max(1,r.qty||1),
+      station:ESTACOES[r.station]?r.station:"bancada",time:r.time||0,level:r.level||1,
+      ingredients:r.ingredients.map(g=>({itemId:g.itemId,qty:g.qty}))}))};
+  const ciclo=detectarCiclo(novo,novo.recipes);
+  if(ciclo){msg("⚠️ O JSON importado tem dependência circular. Importação recusada.");return false;}
+  state.sets.push(novo);state.currentId=novo.id;
+  selItemId=novo.items.length?novo.items[0].id:null;selReceitaId=null;editandoReceita=null;
+  salvar();renderTudo();msg("Conjunto “"+novo.name+"” importado.");
+  return true;
+}
+
+/* ---------- eventos ---------- */
+function ligarEventos(){
+  $("selConjunto").addEventListener("change",e=>{
+    state.currentId=e.target.value;const s=cur();
+    selItemId=s.items.length?s.items[0].id:null;selReceitaId=null;editandoReceita=null;
+    salvar();renderTudo();});
+  $("nomeConjunto").addEventListener("change",e=>{
+    cur().name=e.target.value.trim()||cur().name;salvar();renderSets();});
+  $("btnNovoConjunto").onclick=()=>{
+    const novo={id:uid("set"),name:"Novo conjunto",inv:{},items:[],recipes:[]};
+    state.sets.push(novo);state.currentId=novo.id;selItemId=null;selReceitaId=null;editandoReceita=null;
+    salvar();renderTudo();msg("Conjunto novo criado. Adicione itens e receitas!");};
+  $("btnDupConjunto").onclick=()=>{
+    const copia=JSON.parse(JSON.stringify(cur()));copia.id=uid("set");copia.name=cur().name+" (cópia)";
+    state.sets.push(copia);state.currentId=copia.id;salvar();renderTudo();msg("Conjunto duplicado.");};
+  $("btnDelConjunto").onclick=()=>{
+    if(state.sets.length<=1){msg("Não dá para excluir o único conjunto.");return;}
+    state.sets=state.sets.filter(x=>x.id!==state.currentId);
+    state.currentId=state.sets[0].id;const s=cur();
+    selItemId=s.items.length?s.items[0].id:null;selReceitaId=null;editandoReceita=null;
+    salvar();renderTudo();msg("Conjunto excluído.");};
+  $("btnExportar").onclick=()=>{
+    const dados=exportarConjunto(cur());
+    const blob=new Blob([JSON.stringify(dados,null,2)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="craftforge-"+cur().name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".json";
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    msg("JSON exportado.");};
+  $("btnImportar").onclick=()=>$("fileImportar").click();
+  $("fileImportar").addEventListener("change",e=>{
+    const f=e.target.files[0];if(!f)return;
+    f.text().then(t=>importarTexto(t));e.target.value="";});
+  ["busca","filtroCat","filtroEstacao"].forEach(id=>
+    $(id).addEventListener("input",()=>{renderItens();renderReceitas();}));
+  $("btnNovoItem").onclick=()=>{
+    const s=cur();const novo={id:uid("i"),nome:"Novo item",cat:"materia",icon:"caixa",valor:10};
+    s.items.push(novo);selItemId=novo.id;salvar();renderTudo();msg("Item criado — edite nome, categoria e valor abaixo.");};
+  $("btnNovaReceita").onclick=()=>{
+    const s=cur();
+    if(s.items.length<2){msg("Crie pelo menos 2 itens antes de montar uma receita.");return;}
+    selReceitaId=null;
+    editandoReceita={id:uid("r"),resultId:selItemId||s.items[0].id,qty:1,station:"bancada",time:30,level:1,
+      ingredients:[{itemId:(s.items.find(i=>i.id!==selItemId)||s.items[1]).id,qty:1}]};
+    renderTudo();};
+  $("comprasN").addEventListener("input",renderCompras);
+  $("alvoSim").addEventListener("change",renderSimulador);
+  $("alvoN").addEventListener("input",renderSimulador);
+}
+
+/* ---------- API pública (testes) ---------- */
+window.CraftForge={cur,state:()=>state,ICONS,CATS,ESTACOES,drawIcon,
+  custoUnitario:id=>custoUnitario(cur(),id),
+  margem:id=>{const r=receitaDoItem(cur(),id);return r?margemReceita(cur(),r):null;},
+  necessidades:(id,n)=>necessidades(cur(),id,n||1),
+  listaCompras:(id,n)=>listaCompras(cur(),id,n||1),
+  arvore:(id,n)=>arvore(cur(),id,n||1),
+  detectarCiclo:rs=>detectarCiclo(cur(),rs||cur().recipes),
+  validarReceita:(r,ignore)=>validarReceita(cur(),r,ignore),
+  podeCraftarAgora:()=>podeCraftarAgora(cur()).map(r=>r.id),
+  faltantes:(id,n)=>faltantes(cur(),id,n||1),
+  estatisticas:()=>estatisticas(cur()),
+  exportar:()=>exportarConjunto(cur()),
+  importarTexto,
+  selecionar:id=>{selItemId=id;renderTudo();}};
+
+carregar();drawLiaInto($("mascot"));ligarEventos();renderTudo();
+</script>
+</body>
+</html>
