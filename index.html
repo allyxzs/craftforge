@@ -497,7 +497,7 @@ function renderEditorReceita(){
      <div class="ingred">
        <select data-ing="${idx}">${opcoesItens(s,g.itemId)}</select>
        <input data-ingq="${idx}" type="number" min="1" value="${g.qty}" aria-label="Quantidade">
-       <button class="sec" data-ingdel="${idx}" title="Remover ingrediente">✕</button>
+       <button class="sec" data-ingdel="${idx}" title="Remover ingrediente" aria-label="Remover ingrediente">✕</button>
      </div>`).join("")}</div>
    <div class="row"><button id="btnAddIng" class="sec">➕ Adicionar ingrediente</button></div>
    <div class="row">
